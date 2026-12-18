@@ -14,8 +14,13 @@
 #include <array>
 #include <bit>
 #include <cassert>
+#include <concepts>
 #include <cstddef>
+#include <initializer_list>
+#include <iterator>
+#include <ranges>
 #include <type_traits>
+#include <utility>
 #include "limits.hpp"
 #include "math.hpp"
 
@@ -176,9 +181,22 @@ struct inplace_deque {
 
   // Construct/copy/destroy
   constexpr inplace_deque() = default;
-  template<std::convertible_to<T>... Ts>
-  explicit constexpr inplace_deque(Ts&&... ts) requires(sizeof...(Ts) < I + 1uz)
-    : _data{static_cast<T>(ts)...}, _wr{sizeof...(Ts)} {}
+  explicit constexpr inplace_deque(size_type count) { resize(count); }
+  constexpr inplace_deque(size_type count, T const& value) {
+    resize(count, value);
+  }
+  template<std::input_iterator InputIt, std::sentinel_for<InputIt> Sentinel>
+  constexpr inplace_deque(InputIt first, Sentinel last) {
+    for (; first != last; ++first) push_back(*first);
+  }
+  template<std::ranges::input_range R>
+  constexpr inplace_deque(std::from_range_t, R&& range) {
+    for (auto&& value : range) push_back(std::forward<decltype(value)>(value));
+  }
+  constexpr inplace_deque(std::initializer_list<T> values) {
+    assert(values.size() <= I);
+    for (auto const& value : values) push_back(value);
+  }
 
   // Iterators
   constexpr iterator begin() { return iterator{this, _rd}; }

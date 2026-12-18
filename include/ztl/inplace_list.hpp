@@ -12,11 +12,15 @@
 
 #include <algorithm>
 #include <array>
+#include <cassert>
+#include <concepts>
 #include <cstddef>
 #include <functional>
+#include <initializer_list>
 #include <iterator>
 #include <numeric>
 #include <ranges>
+#include <utility>
 #include "concepts.hpp"
 #include "inplace_vector.hpp"
 #include "limits.hpp"
@@ -106,44 +110,56 @@ struct inplace_list {
 
   // Construct/copy/destroy
   constexpr inplace_list() = default;
-  template<std::convertible_to<T>... Ts>
-  explicit constexpr inplace_list(Ts&&... ts) requires(sizeof...(Ts) <= I)
-  {
-    (push_back(static_cast<T>(ts)), ...);
+  explicit constexpr inplace_list(size_type count) {
+    assert(count <= I);
+    for (size_type i{}; i < count; ++i) emplace_back();
   }
-  constexpr inplace_list(inplace_list const& lhs)
-    : _storage{lhs._storage}, _free{lhs._free} {
-    if (lhs.empty()) return;
-    // Recalculate links
-    auto it{lhs.begin()};
-    for (; it != lhs.end(); it++) {
-      auto const i{
-        static_cast<size_type>((std::bit_cast<size_t>((it._link)) -
-                                std::bit_cast<size_t>(lhs._storage.data())) /
-                               sizeof(node<T>))};
-      _storage[i].next = (it._link->next == lhs.end()._link)
-                           ? &_tail
-                           : &_storage[static_cast<size_type>(
-                               (std::bit_cast<size_t>(it._link->next) -
-                                std::bit_cast<size_t>(lhs._storage.data())) /
-                               sizeof(node<T>))];
-      _storage[i].next->prev = &_storage[i];
-    }
-    // Recalculate begin
-    _tail.next = &_storage[static_cast<size_type>(
-      (std::bit_cast<size_t>(lhs.begin()) -
-       std::bit_cast<size_t>(lhs._storage.data())) /
-      sizeof(node<T>))];
+  constexpr inplace_list(size_type count, T const& value) {
+    assert(count <= I);
+    for (size_type i{}; i < count; ++i) emplace_back(value);
+  }
+  template<std::input_iterator InputIt, std::sentinel_for<InputIt> Sentinel>
+  constexpr inplace_list(InputIt first, Sentinel last) {
+    for (; first != last; ++first) emplace_back(*first);
+  }
+  template<std::ranges::input_range R>
+  constexpr inplace_list(std::from_range_t, R&& range) {
+    for (auto&& value : range)
+      emplace_back(std::forward<decltype(value)>(value));
+  }
+  constexpr inplace_list(std::initializer_list<T> values) {
+    assert(std::size(values) <= I);
+    for (auto const& value : values) emplace_back(value);
+  }
+  constexpr inplace_list(inplace_list const& rhs) {
+    for (auto const& value : rhs) emplace_back(value);
+  }
+  constexpr inplace_list(inplace_list&& rhs) {
+    for (auto& value : rhs) emplace_back(std::move(value));
+    rhs.clear();
+  }
+  constexpr inplace_list& operator=(inplace_list const& rhs) {
+    if (this == &rhs) return *this;
+    clear();
+    for (auto const& value : rhs) emplace_back(value);
+    return *this;
+  }
+  constexpr inplace_list& operator=(inplace_list&& rhs) {
+    if (this == &rhs) return *this;
+    clear();
+    for (auto& value : rhs) emplace_back(std::move(value));
+    rhs.clear();
+    return *this;
   }
 
   // Capacity
   constexpr size_type size() const {
-    return static_cast<size_type>(I - _free.size());
+    return static_cast<size_type>(I - ztl::size(_free));
   }
   constexpr size_type max_size() const { return I; }
   constexpr size_type capacity() const { return I; }
-  constexpr bool empty() const { return _free.full(); }
-  constexpr bool full() const { return _free.empty(); }
+  constexpr bool empty() const { return ztl::full(_free); }
+  constexpr bool full() const { return ztl::empty(_free); }
 
   // Element access
   constexpr reference front() { return *begin(); }
@@ -151,7 +167,7 @@ struct inplace_list {
   constexpr reference back() { return *iterator{_tail.prev}; }
   constexpr const_reference back() const { return back(); }
   constexpr reference at(size_type i) {
-    assert(i < size());
+    assert(i < std::ranges::size(*this));
     auto it{begin()};
     while (i-- != 0) { it--; }
     return *it;
@@ -167,36 +183,36 @@ struct inplace_list {
 
   template<class... Args>
   constexpr reference emplace_front(Args&&... args) {
-    return *emplace(begin(), args...);
+    return *emplace(begin(), std::forward<Args>(args)...);
   }
   template<class... Args>
   constexpr reference emplace_back(Args&&... args) {
-    return *emplace(end(), args...);
+    return *emplace(end(), std::forward<Args>(args)...);
   }
   template<class... Args>
   constexpr pointer try_emplace_front(Args&&... args) {
     if (full()) return nullptr;
-    return &unchecked_emplace_front(args...);
+    return &unchecked_emplace_front(std::forward<Args>(args)...);
   }
   template<class... Args>
   constexpr pointer try_emplace_back(Args&&... args) {
     if (full()) return nullptr;
-    return &unchecked_emplace_back(args...);
+    return &unchecked_emplace_back(std::forward<Args>(args)...);
   }
   template<class... Args>
   constexpr reference unchecked_emplace_front(Args&&... args) {
-    return *emplace(begin(), args...);
+    return *emplace(begin(), std::forward<Args>(args)...);
   }
   template<class... Args>
   constexpr reference unchecked_emplace_back(Args&&... args) {
-    return *emplace(end(), args...);
+    return *emplace(end(), std::forward<Args>(args)...);
   }
   template<class... Args>
   constexpr iterator emplace(iterator pos, Args&&... args) {
     assert(!full());
     auto const index{_free.back()};
     _free.pop_back();
-    new (&_storage[index]) node<value_type>(args...);
+    new (&_storage[index]) node<value_type>(std::forward<Args>(args)...);
     _storage[index].prev = pos._link->prev;
     _storage[index].next = pos._link;
     pos._link->prev = pos._link->prev->next = &_storage[index];
@@ -212,8 +228,8 @@ struct inplace_list {
   }
   template<container_compatible_range<T> R>
   constexpr void insert_range(iterator pos, R&& r) {
-    auto first{r.begin()};
-    auto const end{r.end()};
+    auto first{std::ranges::begin(r)};
+    auto const end{std::ranges::end(r)};
     while (first != end) emplace(pos, *first++);
   }
   constexpr iterator insert(iterator pos, T const& t) {
@@ -235,7 +251,7 @@ struct inplace_list {
     pos._link->next = pos._link->prev = nullptr;
     _free.push_back(
       static_cast<size_type>((std::bit_cast<size_t>(pos._link) -
-                              std::bit_cast<size_t>(_storage.data())) /
+                              std::bit_cast<size_t>(std::data(_storage))) /
                              sizeof(node<T>)));
     return iterator{tmp};
   }

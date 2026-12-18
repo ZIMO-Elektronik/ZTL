@@ -1,5 +1,8 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+#include <array>
+#include <ranges>
+#include <utility>
 #include <ztl/inplace_list.hpp>
 
 using t_list = ztl::inplace_list<int, 5uz>;
@@ -8,23 +11,48 @@ TEST(inplace_list, ctor) {
   ztl::inplace_list<int, 1uz> default_ctor;
   EXPECT_EQ(size(default_ctor), 0uz);
 
-  ztl::inplace_list<int, 5uz> variadic_ctor{1, 2, 3};
-  EXPECT_EQ(variadic_ctor.front(), 1);
-  EXPECT_EQ(variadic_ctor.back(), 3);
-  EXPECT_EQ(size(variadic_ctor), 3uz);
-  EXPECT_EQ(variadic_ctor.max_size(), 5uz);
+  ztl::inplace_list<int, 5uz> count_ctor(3uz);
+  EXPECT_EQ(size(count_ctor), 3uz);
+  EXPECT_EQ(count_ctor.front(), 0);
 
-  ztl::inplace_list variadic_ctor_ctad{1, 2, 3};
-  EXPECT_EQ(variadic_ctor_ctad.front(), 1);
-  EXPECT_EQ(variadic_ctor_ctad.back(), 3);
-  EXPECT_EQ(size(variadic_ctor_ctad), 3uz);
-  EXPECT_EQ(variadic_ctor_ctad.max_size(), 3uz);
+  ztl::inplace_list<int, 5uz> fill_ctor(3uz, 42);
+  EXPECT_EQ(fill_ctor.front(), 42);
+  EXPECT_EQ(fill_ctor.back(), 42);
+  EXPECT_EQ(size(fill_ctor), 3uz);
 
-  ztl::inplace_list copy_ctor{variadic_ctor};
+  ztl::inplace_list<int, 5uz> initializer_list_ctor{1, 2, 3};
+  EXPECT_EQ(initializer_list_ctor.front(), 1);
+  EXPECT_EQ(initializer_list_ctor.back(), 3);
+  EXPECT_EQ(size(initializer_list_ctor), 3uz);
+  EXPECT_EQ(initializer_list_ctor.max_size(), 5uz);
+
+  std::array values{1, 2, 3};
+  ztl::inplace_list<int, 5uz> iterator_ctor(values.begin(), values.end());
+  EXPECT_EQ(iterator_ctor, initializer_list_ctor);
+
+  ztl::inplace_list<int, 5uz> range_ctor(std::from_range, values);
+  EXPECT_EQ(range_ctor, initializer_list_ctor);
+
+  ztl::inplace_list deduced{1, 2, 3};
+  EXPECT_EQ(deduced.max_size(), 3uz);
+
+  ztl::inplace_list copy_ctor{initializer_list_ctor};
   EXPECT_EQ(copy_ctor.front(), 1);
   EXPECT_EQ(copy_ctor.back(), 3);
   EXPECT_EQ(size(copy_ctor), 3uz);
   EXPECT_EQ(copy_ctor.max_size(), 5uz);
+
+  ztl::inplace_list move_ctor{std::move(copy_ctor)};
+  EXPECT_TRUE(copy_ctor.empty());
+  EXPECT_EQ(move_ctor, initializer_list_ctor);
+
+  ztl::inplace_list<int, 5uz> assigned{9};
+  assigned = initializer_list_ctor;
+  EXPECT_EQ(assigned, initializer_list_ctor);
+
+  ztl::inplace_list move_assigned{std::move(assigned)};
+  EXPECT_TRUE(assigned.empty());
+  EXPECT_EQ(move_assigned, initializer_list_ctor);
 }
 
 TEST(inplace_list, empty) {

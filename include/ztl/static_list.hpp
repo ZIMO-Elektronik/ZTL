@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
+#include <utility>
 
 namespace ztl {
 
@@ -34,7 +35,7 @@ struct node : detail::link {
   constexpr node() = default;
   template<typename... Args>
   requires std::constructible_from<T, Args...>
-  constexpr node(Args&&... args) : _element{args...} {}
+  constexpr node(Args&&... args) : _element{std::forward<Args>(args)...} {}
   T _element;
 };
 
