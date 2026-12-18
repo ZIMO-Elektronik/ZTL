@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.26.0
+- Add missing constructors to `inplace_deque`, `inplace_list` and `inplace_vector` ([#25](https://github.com/ZIMO-Elektronik/ZTL/issues/25))
+
 ## 0.25.3
 - Bugfix make variadic constructors of `inplace_deque`, `inplace_list` and `inplace_vector` explicit ([#23](https://github.com/ZIMO-Elektronik/ZTL/issues/23))
 

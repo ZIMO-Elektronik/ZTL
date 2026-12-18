@@ -1,7 +1,9 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <algorithm>
+#include <array>
 #include <numeric>
+#include <ranges>
 #include <ztl/inplace_deque.hpp>
 
 namespace {
@@ -29,17 +31,30 @@ TEST(inplace_deque, ctor) {
   ztl::inplace_deque<int, 1uz> default_ctor;
   EXPECT_EQ(size(default_ctor), 0uz);
 
-  ztl::inplace_deque<int, 5uz> variadic_ctor{1, 2, 3};
-  EXPECT_EQ(variadic_ctor.front(), 1);
-  EXPECT_EQ(variadic_ctor.back(), 3);
-  EXPECT_EQ(size(variadic_ctor), 3uz);
-  EXPECT_EQ(variadic_ctor.max_size(), 5uz);
+  ztl::inplace_deque<int, 5uz> count_ctor(3uz);
+  EXPECT_EQ(size(count_ctor), 3uz);
+  EXPECT_EQ(count_ctor.front(), 0);
 
-  ztl::inplace_deque variadic_ctor_ctad{1, 2, 3};
-  EXPECT_EQ(variadic_ctor_ctad.front(), 1);
-  EXPECT_EQ(variadic_ctor_ctad.back(), 3);
-  EXPECT_EQ(size(variadic_ctor_ctad), 3uz);
-  EXPECT_EQ(variadic_ctor_ctad.max_size(), 3uz);
+  ztl::inplace_deque<int, 5uz> fill_ctor(3uz, 42);
+  EXPECT_EQ(fill_ctor.front(), 42);
+  EXPECT_EQ(fill_ctor.back(), 42);
+  EXPECT_EQ(size(fill_ctor), 3uz);
+
+  ztl::inplace_deque<int, 5uz> initializer_list_ctor{1, 2, 3};
+  EXPECT_EQ(initializer_list_ctor.front(), 1);
+  EXPECT_EQ(initializer_list_ctor.back(), 3);
+  EXPECT_EQ(size(initializer_list_ctor), 3uz);
+  EXPECT_EQ(initializer_list_ctor.max_size(), 5uz);
+
+  std::array values{1, 2, 3};
+  ztl::inplace_deque<int, 5uz> iterator_ctor(values.begin(), values.end());
+  EXPECT_EQ(iterator_ctor, initializer_list_ctor);
+
+  ztl::inplace_deque<int, 5uz> range_ctor(std::from_range, values);
+  EXPECT_EQ(range_ctor, initializer_list_ctor);
+
+  ztl::inplace_deque deduced{1, 2, 3};
+  EXPECT_EQ(deduced.max_size(), 3uz);
 }
 
 TEST(inplace_deque, empty) {

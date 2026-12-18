@@ -13,7 +13,12 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <concepts>
 #include <cstddef>
+#include <initializer_list>
+#include <iterator>
+#include <ranges>
+#include <utility>
 #include "limits.hpp"
 
 namespace ztl {
@@ -41,9 +46,24 @@ struct inplace_vector {
 
   // Construct/copy/destroy
   constexpr inplace_vector() = default;
-  template<std::convertible_to<T>... Ts>
-  explicit constexpr inplace_vector(Ts&&... ts) requires(sizeof...(Ts) <= I)
-    : _data{static_cast<T>(ts)...}, _size{sizeof...(Ts)} {}
+  explicit constexpr inplace_vector(size_type count) { resize(count); }
+  constexpr inplace_vector(size_type count, T const& value) {
+    resize(count, value);
+  }
+  template<std::input_iterator InputIt, std::sentinel_for<InputIt> Sentinel>
+  constexpr inplace_vector(InputIt first, Sentinel last) {
+    for (; first != last; ++first) push_back(*first);
+  }
+  template<std::ranges::input_range R>
+  constexpr inplace_vector(std::from_range_t, R&& range) {
+    for (auto&& value : range) push_back(std::forward<decltype(value)>(value));
+  }
+  constexpr inplace_vector(std::initializer_list<T> values) {
+    auto const count{std::size(values)};
+    assert(count <= I);
+    std::ranges::copy(values, std::data(*this));
+    _size = static_cast<size_type>(count);
+  }
 
   // Iterators
   constexpr iterator begin() { return std::begin(_data); }
